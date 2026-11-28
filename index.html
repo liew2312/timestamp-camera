@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<title>กล้อง Timestamp</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Timestamp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0d10;--surface:#15181d;--surface2:#1d2128;--line:rgba(255,255,255,.08);
+    --ink:#f2f4f7;--muted:#8b93a1;--accent:#ff6a2b;--accent2:#ffb02e;
+    --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Thai",Sarabun,system-ui,sans-serif;overscroll-behavior:none}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+  input[type=file]{display:none}
+  .app{height:100dvh;display:grid;grid-template-rows:auto 1fr auto auto;padding-top:var(--st);max-width:640px;margin:0 auto}
+
+  /* top bar */
+  .top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center}
+  .logo svg{width:20px;height:20px}
+  .brand b{font-size:17px;font-weight:600;letter-spacing:.2px}
+  .brand small{display:block;font-size:12px;color:var(--muted);margin-top:-2px}
+  .iconbtn{width:42px;height:42px;border-radius:14px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center}
+  .iconbtn svg{width:20px;height:20px}
+
+  /* stage */
+  .stage{position:relative;margin:4px 12px;border-radius:24px;overflow:hidden;background:var(--surface);border:1px solid var(--line);min-height:0;display:grid}
+  .stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
+  .empty{display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;color:var(--muted)}
+  .empty .ring{width:92px;height:92px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.18);display:grid;place-items:center}
+  .empty .ring svg{width:38px;height:38px;color:var(--accent)}
+  .empty h2{margin:0;color:var(--ink);font-size:18px;font-weight:600}
+  .empty p{margin:0;font-size:14px;line-height:1.6;max-width:260px}
+  .stage .overlay{position:absolute;top:10px;right:10px;display:flex;gap:8px;justify-content:flex-end}
+  .pill{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:500;background:rgba(15,17,21,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line)}
+  .pill svg{width:18px;height:18px}
+  .pill.solid{background:var(--accent);border-color:transparent;color:#fff}
+  .badge{position:absolute;top:10px;left:10px;font-size:12px;height:36px;display:flex;align-items:center;padding:0 12px;border-radius:999px;background:rgba(15,17,21,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#d5d9e0}
+
+  /* strip */
+  .strip{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 2px;scroll-snap-type:x mandatory;scrollbar-width:none;min-height:0}
+  .strip::-webkit-scrollbar{display:none}
+  .thumb{flex:none;width:56px;height:56px;border-radius:14px;overflow:hidden;border:2px solid transparent;scroll-snap-align:start;background:var(--surface);position:relative}
+  .thumb.on{border-color:var(--accent)}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb .ok{position:absolute;right:3px;bottom:3px;width:16px;height:16px;border-radius:50%;background:#2fbf71;display:grid;place-items:center}
+  .thumb .ok svg{width:10px;height:10px}
+
+  /* dock */
+  .dock{padding:10px 16px calc(14px + var(--sb))}
+  .tag{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border-radius:16px;background:var(--surface);border:1px solid var(--line);text-align:left;margin-bottom:14px}
+  .tag .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;box-shadow:0 0 0 4px rgba(255,106,43,.18)}
+  .tag .txt{flex:1;min-width:0}
+  .tag .txt b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tag .txt span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tag svg{width:18px;height:18px;color:var(--muted);flex:none}
+  .controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+  .side{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  .side .iconbtn{width:52px;height:52px;border-radius:18px}
+  .side .iconbtn svg{width:22px;height:22px;color:var(--ink)}
+  .shutter{width:84px;height:84px;border-radius:50%;border:4px solid rgba(255,255,255,.9);display:grid;place-items:center;transition:transform .12s}
+  .shutter:active{transform:scale(.93)}
+  .shutter i{width:66px;height:66px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;box-shadow:0 6px 24px rgba(255,106,43,.35)}
+  .shutter i svg{width:28px;height:28px;color:#fff}
+
+  /* sheet */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s;z-index:10}
+  .scrim.open{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--surface);border-radius:24px 24px 0 0;border:1px solid var(--line);border-bottom:0;transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:11;max-height:88dvh;display:flex;flex-direction:column}
+  .sheet.open{transform:none}
+  .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin:10px auto 4px}
+  .sheet header{display:flex;align-items:center;justify-content:space-between;padding:6px 18px 10px}
+  .sheet header b{font-size:17px;font-weight:600}
+  .sheet header button{font-size:15px;color:var(--accent);font-weight:600;padding:6px 4px}
+  .sheet .body{overflow-y:auto;padding:4px 18px calc(22px + var(--sb));display:grid;gap:18px}
+  .field{display:grid;gap:8px}
+  .field>span{font-size:13px;color:var(--muted);font-weight:500}
+  .input{width:100%;height:50px;padding:0 14px;border-radius:14px;background:var(--surface2);border:1px solid var(--line);color:var(--ink);font:16px "IBM Plex Sans Thai",Sarabun,sans-serif;outline:none;color-scheme:dark}
+  .input:focus{border-color:var(--accent)}
+  .seg{display:flex;background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
+  .seg button{flex:1;height:40px;border-radius:10px;font-size:14px;color:var(--muted);font-weight:500}
+  .seg button[aria-pressed=true]{background:#2b313b;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .pos{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:150px;aspect-ratio:4/3;padding:8px;border-radius:14px;background:var(--surface2);border:1px solid var(--line)}
+  .pos button{border-radius:8px;border:1px dashed rgba(255,255,255,.14)}
+  .pos button[aria-pressed=true]{background:var(--accent);border:0}
+  .swatches{display:flex;gap:12px}
+  .swatches button{width:38px;height:38px;border-radius:50%;border:3px solid var(--surface);outline:2px solid transparent}
+  .swatches button[aria-pressed=true]{outline-color:var(--ink)}
+  .row2{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+  .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;background:var(--surface2);border:1px solid var(--line);font-size:15px}
+  .switch input{appearance:none;width:48px;height:28px;border-radius:999px;background:#3a414c;position:relative;transition:background .2s;flex:none;margin:0}
+  .switch input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+  .switch input:checked{background:var(--accent)}
+  .switch input:checked::after{transform:translateX(20px)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .danger{height:48px;border-radius:14px;background:rgba(255,80,80,.1);color:#ff7b7b;font-weight:600;font-size:15px}
+
+  .toast{position:fixed;left:50%;top:calc(14px + var(--st));transform:translate(-50%,-20px);background:rgba(30,34,41,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-size:14px;opacity:0;transition:all .25s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .busy{position:absolute;inset:0;display:none;place-items:center;background:rgba(11,13,16,.55)}
+  .busy.on{display:grid}
+  .spin{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:var(--accent);animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+      <div><b>กล้อง Timestamp</b><small>ประทับวันเวลาบนรูปหน้างาน</small></div>
+    </div>
+    <button class="iconbtn" id="openSettings" aria-label="ตั้งค่า">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    </button>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="empty" id="empty">
+      <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+      <h2>พร้อมถ่ายรูปแล้ว</h2>
+      <p>กดปุ่มกลางเพื่อเปิดกล้อง วันที่และเวลาจะถูกประทับลงบนรูปทันที</p>
+    </div>
+    <div class="badge" id="badge" hidden></div>
+    <div class="overlay" id="overlay" hidden>
+      <button class="pill" id="delBtn" aria-label="ลบ" style="padding:0 10px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>
+      <button class="pill solid" id="saveBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>บันทึกรูป</button>
+    </div>
+    <div class="busy" id="busy"><div class="spin"></div></div>
+  </div>
+
+  <div class="strip" id="strip"></div>
+
+  <div class="dock">
+    <button class="tag" id="tagBtn">
+      <span class="dot"></span>
+      <span class="txt"><b id="tagProject">ยังไม่ได้ตั้งชื่อโครงการ</b><span id="tagNote">แตะเพื่อใส่ชื่อโครงการและหมายเหตุ</span></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+    <div class="controls">
+      <div class="side">
+        <label class="iconbtn" for="pick" aria-label="คลังภาพ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg></label>
+        คลังภาพ
+      </div>
+      <label class="shutter" for="cam" aria-label="ถ่ายรูป"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i></label>
+      <div class="side">
+        <button class="iconbtn" id="saveAll" aria-label="บันทึกทั้งหมด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v10M8 9l4 4 4-4"/><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg></button>
+        <span id="saveAllLbl">บันทึกทั้งหมด</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<input id="cam" type="file" accept="image/*" capture="environment">
+<input id="pick" type="file" accept="image/*" multiple>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="ตั้งค่า">
+  <div class="grab"></div>
+  <header><b>ข้อความและรูปแบบ</b><button id="done">เสร็จ</button></header>
+  <div class="body">
+    <label class="field"><span>ชื่อโครงการ</span><input class="input" id="project" placeholder="เช่น Centro ติวานนท์-ศรีสมาน" enterkeyhint="next"></label>
+    <label class="field"><span>หมายเหตุ / แปลง / จุดตรวจ</span><input class="input" id="note" placeholder="เช่น แปลง A-12 งานเทพื้น" enterkeyhint="done"></label>
+
+    <div class="field"><span>เวลาที่ใช้ประทับ</span>
+      <div class="seg" data-group="timeSrc">
+        <button data-v="exif">เวลาที่ถ่าย</button><button data-v="now">ตอนนี้</button><button data-v="custom">กำหนดเอง</button>
+      </div>
+      <input class="input" id="customTime" type="datetime-local" hidden>
+    </div>
+
+    <div class="field"><span>รูปแบบปี</span>
+      <div class="seg" data-group="era"><button data-v="be">พ.ศ. 2569</button><button data-v="ce">ค.ศ. 2026</button></div>
+    </div>
+
+    <div class="row2">
+      <div class="field"><span>ตำแหน่ง</span>
+        <div class="pos" data-group="pos"><button data-v="tl" aria-label="บนซ้าย"></button><button data-v="tr" aria-label="บนขวา"></button><button data-v="bl" aria-label="ล่างซ้าย"></button><button data-v="br" aria-label="ล่างขวา"></button></div>
+      </div>
+      <div class="field"><span>สีวันเวลา</span>
+        <div class="swatches" data-group="color">
+          <button data-v="#ffffff" style="background:#fff" aria-label="ขาว"></button>
+          <button data-v="#ffd43b" style="background:#ffd43b" aria-label="เหลือง"></button>
+          <button data-v="#ff8c1a" style="background:#ff8c1a" aria-label="ส้ม"></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="field"><span>พื้นหลังข้อความ</span>
+      <div class="seg" data-group="style"><button data-v="band">แถบโปร่ง</button><button data-v="shadow">เงาอย่างเดียว</button></div>
+    </div>
+    <label class="field"><span>ขนาดตัวอักษร</span><input id="size" type="range" min="0.6" max="2" step="0.1"></label>
+    <label class="switch">แสดงพิกัด GPS (ถ้ารูปมีข้อมูล)<input id="showGps" type="checkbox"></label>
+    <button class="danger" id="clear">ล้างรูปทั้งหมด</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const DEF = {project:"", note:"", timeSrc:"exif", era:"be", pos:"br", color:"#ffffff", style:"band", size:1, showGps:true, customTime:""};
+  let S = {...DEF};
+  try { Object.assign(S, JSON.parse(localStorage.getItem("tscam") || "{}")); } catch(e) {}
+  const persist = () => { try { localStorage.setItem("tscam", JSON.stringify(S)); } catch(e) {} };
+
+  const photos = []; // {file,img,exif,capturedAt,canvas,thumb,saved}
+  let cur = null, downloads = null;
+  const stage = $("#stage");
+
+  function pad(n){ return String(n).padStart(2, "0"); }
+  function toLocalInput(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+
+  // ---------- settings ----------
+  $("#project").value = S.project; $("#note").value = S.note;
+  $("#size").value = S.size; $("#showGps").checked = S.showGps;
+  $("#customTime").value = S.customTime || toLocalInput(new Date());
+  document.querySelectorAll("[data-group]").forEach(g => {
+    const key = g.dataset.group;
+    const sync = () => g.querySelectorAll("button").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.v === S[key])));
+    g.addEventListener("click", e => { const c = e.target.closest("button"); if (!c) return; S[key] = c.dataset.v; sync(); onChange(); });
+    sync();
+  });
+  $("#project").addEventListener("input", e => { S.project = e.target.value; onChange(); });
+  $("#note").addEventListener("input", e => { S.note = e.target.value; onChange(); });
+  $("#note").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
+  $("#project").addEventListener("keydown", e => { if (e.key === "Enter") $("#note").focus(); });
+  $("#size").addEventListener("input", e => { S.size = +e.target.value; onChange(); });
+  $("#showGps").addEventListener("change", e => { S.showGps = e.target.checked; onChange(); });
+  $("#customTime").addEventListener("input", e => { S.customTime = e.target.value; onChange(); });
+
+  function syncTag(){
+    $("#tagProject").textContent = S.project.trim() || "ยังไม่ได้ตั้งชื่อโครงการ";
+    const src = {exif:"เวลาที่ถ่าย", now:"เวลาปัจจุบัน", custom:"เวลากำหนดเอง"}[S.timeSrc];
+    $("#tagNote").textContent = (S.note.trim() ? S.note.trim() + " · " : "") + src + " · " + (S.era === "be" ? "พ.ศ." : "ค.ศ.");
+    $("#customTime").hidden = S.timeSrc !== "custom";
+  }
+  syncTag();
+  let raf = 0;
+  function onChange(){ persist(); syncTag(); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => photos.forEach(p => { p.saved = false; render(p); })); }
+
+  // sheet
+  const openSheet = () => { $("#sheet").classList.add("open"); $("#scrim").classList.add("open"); };
+  const closeSheet = () => { document.activeElement && document.activeElement.blur(); $("#sheet").classList.remove("open"); $("#scrim").classList.remove("open"); };
+  $("#openSettings").onclick = openSheet; $("#tagBtn").onclick = openSheet;
+  $("#done").onclick = closeSheet; $("#scrim").onclick = closeSheet;
+  // swipe down to close
+  let sy = null;
+  $("#sheet").addEventListener("touchstart", e => { if ($("#sheet .body").scrollTop <= 0) sy = e.touches[0].clientY; }, {passive:true});
+  $("#sheet").addEventListener("touchend", e => { if (sy != null && e.changedTouches[0].clientY - sy > 80) closeSheet(); sy = null; });
+
+  // ---------- inputs ----------
+  $("#cam").addEventListener("change", e => { addFiles(e.target.files, true); e.target.value = ""; });
+  $("#pick").addEventListener("change", e => { addFiles(e.target.files, false); e.target.value = ""; });
+  $("#clear").onclick = () => { photos.length = 0; cur = null; $("#strip").innerHTML = ""; show(null); closeSheet(); toast("ล้างรูปแล้ว"); };
+  $("#saveBtn").onclick = () => cur && save(cur);
+  $("#delBtn").onclick = () => {
+    if (!cur) return;
+    const i = photos.indexOf(cur); photos.splice(i, 1); cur.thumb.remove();
+    show(photos[Math.min(i, photos.length - 1)] || null);
+  };
+  $("#saveAll").onclick = async () => {
+    const todo = photos.filter(p => !p.saved);
+    if (!photos.length) return toast("ยังไม่มีรูป");
+    if (!todo.length) return toast("บันทึกครบทุกรูปแล้ว");
+    if (!downloads && isTouch) { const r = await shareFiles(todo); if (r !== null) return; }
+    for (const p of todo) { if (!(await save(p))) break; }
+  };
+
+  async function addFiles(list, fromCamera){
+    const files = [...list];
+    if (!files.length) return;
+    $("#busy").classList.add("on");
+    try { await Promise.all([document.fonts.load("700 40px Sarabun"), document.fonts.load("600 40px Sarabun")]); } catch(e) {}
+    let last = null;
+    for (const file of files) {
+      try {
+        const [img, exif] = await Promise.all([loadImage(file), readExif(file)]);
+        const p = {file, img, exif, capturedAt: fromCamera ? new Date() : null, canvas: document.createElement("canvas"), saved:false};
+        render(p); addThumb(p); photos.push(p); last = p;
+      } catch(err) { toast("เปิดไฟล์ " + file.name + " ไม่ได้"); }
+    }
+    $("#busy").classList.remove("on");
+    if (last) show(last);
+  }
+  function loadImage(file){
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = () => rej(new Error("decode"));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+  function addThumb(p){
+    const b = document.createElement("button"); b.className = "thumb";
+    const im = document.createElement("img"); im.src = p.img.src; im.alt = "";
+    b.append(im); b.onclick = () => show(p);
+    $("#strip").append(b); p.thumb = b;
+  }
+  function show(p){
+    cur = p;
+    stage.querySelectorAll("canvas").forEach(c => c.remove());
+    $("#empty").hidden = !!p; $("#overlay").hidden = !p; $("#badge").hidden = !p;
+    photos.forEach(x => x.thumb.classList.toggle("on", x === p));
+    if (p) {
+      stage.insertBefore(p.canvas, $("#badge"));
+      $("#badge").textContent = `${photos.indexOf(p)+1}/${photos.length} · ${pickTime(p).src}`;
+      p.thumb.scrollIntoView({behavior:"smooth", inline:"center", block:"nearest"});
+    }
+    $("#saveAllLbl").textContent = photos.length > 1 ? `บันทึกทั้งหมด (${photos.length})` : "บันทึกทั้งหมด";
+  }
+  function markSaved(p){
+    p.saved = true;
+    if (!p.thumb.querySelector(".ok")) { const o = document.createElement("span"); o.className = "ok"; o.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>'; p.thumb.append(o); }
+  }
+
+  // ---------- time ----------
+  function pickTime(p){
+    if (S.timeSrc === "now") return {d: new Date(), src: "เวลาปัจจุบัน"};
+    if (S.timeSrc === "custom") return {d: S.customTime ? new Date(S.customTime) : new Date(), src: "เวลากำหนดเอง"};
+    if (p.exif && p.exif.date) return {d: p.exif.date, src: "เวลาที่ถ่าย"};
+    if (p.capturedAt) return {d: p.capturedAt, src: "เวลาที่กดถ่าย"};
+    return {d: new Date(p.file.lastModified || Date.now()), src: "เวลาของไฟล์"};
+  }
+  const TH_DAYS = ["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."];
+  function fmtDate(d){ const y = d.getFullYear() + (S.era === "be" ? 543 : 0); return `${TH_DAYS[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth()+1)}/${y}`; }
+  function fmtTime(d){ return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; }
+  function fileStamp(d){ return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`; }
+
+  // ---------- render ----------
+  const MAX = 4096;
+  function render(p){
+    const {img, canvas: cv} = p;
+    let w = img.naturalWidth, h = img.naturalHeight;
+    const k = Math.min(1, MAX / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k);
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d");
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const t = pickTime(p);
+    const base = Math.max(14, Math.min(w, h) * 0.04 * S.size);
+    const lines = [{txt: fmtTime(t.d), size: base * 1.55, weight: 700, color: S.color},
+                   {txt: fmtDate(t.d), size: base * 0.95, weight: 600, color: S.color}];
+    if (S.project.trim()) lines.push({txt: S.project.trim(), size: base * 0.85, weight: 600, color: "#fff"});
+    if (S.note.trim()) lines.push({txt: S.note.trim(), size: base * 0.8, weight: 400, color: "#fff"});
+    if (S.showGps && p.exif && p.exif.lat != null) lines.push({txt: `${p.exif.lat.toFixed(6)}, ${p.exif.lon.toFixed(6)}`, size: base * 0.7, weight: 400, color: "#ddd"});
+    lines.forEach(l => { l.size = Math.round(l.size); l.font = `${l.weight} ${l.size}px Sarabun, sans-serif`; });
+
+    const padX = base * 0.75, padY = base * 0.55, margin = base * 0.8;
+    let bw = 0;
+    lines.forEach(l => { ctx.font = l.font; bw = Math.max(bw, ctx.measureText(l.txt).width); });
+    bw = Math.min(bw, w - margin * 2 - padX * 2);
+    const lh = l => l.size * 1.22;
+    const bh = lines.reduce((a, l) => a + lh(l), 0);
+    const right = S.pos.endsWith("r"), bottom = S.pos.startsWith("b");
+    const boxW = bw + padX * 2 + base * 0.35, boxH = bh + padY * 2;
+    const bx = right ? w - margin - boxW : margin;
+    const by = bottom ? h - margin - boxH : margin;
+
+    if (S.style === "band") {
+      ctx.fillStyle = "rgba(0,0,0,.45)";
+      rr(ctx, bx, by, boxW, boxH, base * 0.5); ctx.fill();
+      // accent bar
+      ctx.fillStyle = S.color === "#ffffff" ? "#ff6a2b" : S.color;
+      const ax = right ? bx + boxW - base * 0.35 - base * 0.12 : bx + base * 0.35;
+      rr(ctx, ax, by + padY, base * 0.12, boxH - padY * 2, base * 0.06); ctx.fill();
+    }
+    ctx.textBaseline = "top";
+    ctx.textAlign = right ? "right" : "left";
+    const tx = right ? bx + boxW - padX - base * 0.35 : bx + padX + base * 0.35;
+    let ty = by + padY;
+    lines.forEach(l => {
+      ctx.font = l.font;
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,.8)";
+      ctx.shadowBlur = S.style === "shadow" ? base * 0.4 : base * 0.08;
+      if (S.style === "shadow") { ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2, l.size * 0.09); ctx.strokeStyle = "rgba(0,0,0,.65)"; ctx.strokeText(l.txt, tx, ty, bw); }
+      ctx.fillStyle = l.color; ctx.fillText(l.txt, tx, ty, bw);
+      ctx.restore();
+      ty += lh(l);
+    });
+    if (p === cur) $("#badge").textContent = `${photos.indexOf(p)+1}/${photos.length} · ${t.src}`;
+    p.blob = null; clearTimeout(p.bt);
+    p.bt = setTimeout(() => cv.toBlob(b => { p.blob = b; }, "image/jpeg", 0.92), 250);
+  }
+  const getBlob = p => p.blob ? Promise.resolve(p.blob) : new Promise(r => p.canvas.toBlob(r, "image/jpeg", 0.92));
+  const isTouch = matchMedia("(pointer:coarse)").matches;
+  function nameFor(p){
+    const t = pickTime(p);
+    const proj = S.project.trim().replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, "_").slice(0, 40);
+    return `${proj ? proj + "_" : ""}${fileStamp(t.d)}.jpg`;
+  }
+  // Mobile browsers (outside claude.ai): use the share sheet so photos go straight to the gallery
+  async function shareFiles(list){
+    const files = await Promise.all(list.map(async p => new File([await getBlob(p)], nameFor(p), {type:"image/jpeg"})));
+    if (!(navigator.canShare && navigator.canShare({files}))) return null;
+    try { await navigator.share({files}); list.forEach(markSaved); toast(list.length > 1 ? `ส่งออก ${list.length} รูปแล้ว` : "ส่งออกรูปแล้ว"); return true; }
+    catch(e) { if (e.name === "AbortError") { toast("ยกเลิกการบันทึก"); return false; } return null; }
+  }
+  function rr(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+
+  // ---------- save ----------
+  async function save(p){
+    if (!downloads && isTouch) { const r = await shareFiles([p]); if (r !== null) return r; }
+    const blob = await getBlob(p);
+    const name = nameFor(p);
+    if (!downloads) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      markSaved(p); toast("บันทึกแล้ว · " + name);
+      await new Promise(r => setTimeout(r, 400));
+      return true;
+    }
+    try {
+      const r = await downloads.save({filename: name, data: blob});
+      markSaved(p);
+      if (r.status === "saved") toast("บันทึกแล้ว · " + name);
+      return true;
+    } catch (e) {
+      const c = e && e.code;
+      toast(c === "declined" ? "ยกเลิกการบันทึก"
+          : c === "rate_limited" ? "รอสักครู่แล้วกดบันทึกอีกครั้ง"
+          : c === "host_unavailable" ? "แอปนี้บันทึกไฟล์ไม่ได้ ให้เปิดลิงก์ในเบราว์เซอร์แทน"
+          : "บันทึกไม่สำเร็จ");
+      return false;
+    }
+  }
+
+  let tt = 0;
+  function toast(m){ const el = $("#toast"); el.textContent = m; el.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("show"), 2400); }
+
+  // ---------- EXIF (date + GPS) ----------
+  async function readExif(file){
+    try {
+      const v = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+      if (v.getUint16(0) !== 0xFFD8) return null;
+      let off = 2;
+      while (off + 4 < v.byteLength) {
+        const marker = v.getUint16(off), len = v.getUint16(off + 2);
+        if (marker === 0xFFE1 && v.getUint32(off + 4) === 0x45786966) return parseTiff(v, off + 10);
+        if ((marker & 0xFF00) !== 0xFF00) break;
+        off += 2 + len;
+      }
+    } catch(e) {}
+    return null;
+  }
+  function parseTiff(v, t){
+    const le = v.getUint16(t) === 0x4949;
+    const u16 = o => v.getUint16(o, le), u32 = o => v.getUint32(o, le);
+    const readIfd = o => { const n = u16(t + o), m = {}; for (let i = 0; i < n; i++) { const e = t + o + 2 + i * 12; m[u16(e)] = {count: u32(e + 4), at: e + 8}; } return m; };
+    const str = e => { const p = e.count > 4 ? t + u32(e.at) : e.at; let s = ""; for (let i = 0; i < e.count - 1; i++) s += String.fromCharCode(v.getUint8(p + i)); return s; };
+    const rats = e => { const p = t + u32(e.at), a = []; for (let i = 0; i < e.count; i++) a.push(u32(p + i * 8) / (u32(p + i * 8 + 4) || 1)); return a; };
+    const out = {};
+    const ifd0 = readIfd(u32(t + 4));
+    let ds = null;
+    if (ifd0[0x8769]) { const ex = readIfd(u32(ifd0[0x8769].at)); if (ex[0x9003]) ds = str(ex[0x9003]); else if (ex[0x9004]) ds = str(ex[0x9004]); }
+    if (!ds && ifd0[0x0132]) ds = str(ifd0[0x0132]);
+    if (ds) { const m = ds.match(/(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/); if (m) out.date = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]); }
+    if (ifd0[0x8825]) {
+      const g = readIfd(u32(ifd0[0x8825].at));
+      if (g[2] && g[4]) {
+        const dms = a => a[0] + a[1] / 60 + a[2] / 3600;
+        const ref = e => e ? String.fromCharCode(v.getUint8(e.at)) : "";
+        out.lat = dms(rats(g[2])) * (ref(g[1]) === "S" ? -1 : 1);
+        out.lon = dms(rats(g[4])) * (ref(g[3]) === "W" ? -1 : 1);
+        if (!out.lat && !out.lon) { delete out.lat; delete out.lon; }
+      }
+    }
+    return out;
+  }
+
+  // ---------- capability (when hosted on claude.ai) ----------
+  (async () => {
+    try { downloads = window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch(e) { downloads = null; }
+  })();
+})();
+</script>
+</body>
+</html>
