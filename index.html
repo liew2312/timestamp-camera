@@ -49,7 +49,7 @@
   .pill{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:500;background:rgba(15,17,21,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line)}
   .pill svg{width:18px;height:18px}
   .pill.solid{background:var(--accent);border-color:transparent;color:#fff}
-  .badge{position:absolute;top:10px;left:10px;font-size:12px;height:36px;display:flex;align-items:center;padding:0 12px;border-radius:999px;background:rgba(15,17,21,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#d5d9e0}
+  .badge{position:absolute;top:10px;left:10px;max-width:calc(100% - 250px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;height:36px;display:flex;align-items:center;padding:0 12px;border-radius:999px;background:rgba(15,17,21,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#d5d9e0}
 
   /* strip */
   .strip{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 2px;scroll-snap-type:x mandatory;scrollbar-width:none;min-height:0}
@@ -107,6 +107,23 @@
   .switch input:checked{background:var(--accent)}
   .switch input:checked::after{transform:translateX(20px)}
   input[type=range]{width:100%;accent-color:var(--accent)}
+  .sec{font-size:13px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px;padding-top:6px;border-top:1px solid var(--line);margin-top:4px}
+  .sec svg{width:18px;height:18px}
+  .hrow{display:flex;gap:8px}
+  .hrow .input{flex:1;min-width:0}
+  .sbtn{height:50px;padding:0 14px;border-radius:14px;background:var(--surface2);border:1px solid var(--line);font-size:14px;font-weight:500;white-space:nowrap}
+  .sbtn.acc{background:var(--accent);border-color:transparent;color:#fff}
+  .status{font-size:13px;color:var(--muted);line-height:1.5}
+  .status.ok{color:#4cd48a}.status.err{color:#ff7b7b}
+  .chiprow{display:flex;gap:6px;flex-wrap:wrap}
+  .chiprow button{height:32px;padding:0 12px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:13px;color:var(--muted)}
+  .thumb .st{position:absolute;right:3px;bottom:3px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center}
+  .thumb .st svg{width:11px;height:11px}
+  .thumb .st.up{background:rgba(0,0,0,.6)}
+  .thumb .st.up i{width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:sp .8s linear infinite}
+  .thumb .st.done{background:#2f8cff}
+  .thumb .st.err{background:#e5484d}
+  .tag .drive{display:inline-flex;align-items:center;gap:4px;color:#7fb4ff}
   .danger{height:48px;border-radius:14px;background:rgba(255,80,80,.1);color:#ff7b7b;font-weight:600;font-size:15px}
 
   .toast{position:fixed;left:50%;top:calc(14px + var(--st));transform:translate(-50%,-20px);background:rgba(30,34,41,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-size:14px;opacity:0;transition:all .25s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
@@ -138,7 +155,8 @@
     <div class="badge" id="badge" hidden></div>
     <div class="overlay" id="overlay" hidden>
       <button class="pill" id="delBtn" aria-label="ลบ" style="padding:0 10px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>
-      <button class="pill solid" id="saveBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>บันทึกรูป</button>
+      <button class="pill" id="saveBtn" aria-label="บันทึกลงเครื่อง"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="saveTxt">บันทึกรูป</span></button>
+      <button class="pill solid" id="upBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 01-.9-8.9A6 6 0 0117.8 8 4 4 0 0117 18"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>อัปโหลด Drive</button>
     </div>
     <div class="busy" id="busy"><div class="spin"></div></div>
   </div>
@@ -205,6 +223,20 @@
     </div>
     <label class="field"><span>ขนาดตัวอักษร</span><input id="size" type="range" min="0.6" max="2" step="0.1"></label>
     <label class="switch">แสดงพิกัด GPS (ถ้ารูปมีข้อมูล)<input id="showGps" type="checkbox"></label>
+    <div class="sec"><svg viewBox="0 0 24 24" fill="none" stroke="#7fb4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 01-.9-8.9A6 6 0 0117.8 8 4 4 0 0117 18"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>Google Drive</div>
+    <div class="field"><span>โฟลเดอร์ที่จะบันทึก (สร้างให้อัตโนมัติถ้ายังไม่มี · ใช้ / แยกโฟลเดอร์ย่อย)</span>
+      <div class="hrow"><input class="input" id="gFolder" list="gFolders" placeholder="เช่น บ้านเลขที่ 99-12 หรือ Centro/แปลง A-12" autocomplete="off"><button class="sbtn" id="gRefresh" aria-label="โหลดรายชื่อโฟลเดอร์">↻</button></div>
+      <datalist id="gFolders"></datalist>
+      <div class="chiprow"><button id="fProj">ใช้ชื่อโครงการ</button><button id="fNote">ใช้หมายเหตุ</button><button id="fDate">+ วันที่วันนี้</button><button id="fClear">ล้าง</button></div>
+    </div>
+    <label class="switch">อัปโหลดขึ้น Drive อัตโนมัติหลังถ่าย<input id="gAuto" type="checkbox"></label>
+    <details class="field" id="gSetup">
+      <summary class="status" style="cursor:pointer">ตั้งค่าการเชื่อมต่อ (ทำครั้งเดียว)</summary>
+      <div class="field" style="margin-top:10px"><span>Web App URL (จาก Google Apps Script)</span><input class="input" id="gUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></div>
+      <div class="field"><span>รหัสลับ</span><input class="input" id="gKey" type="password" autocomplete="off"></div>
+    </details>
+    <div class="hrow"><button class="sbtn acc" id="gTest" style="flex:1">ทดสอบการเชื่อมต่อ</button></div>
+    <div class="status" id="gStatus">ยังไม่ได้เชื่อมต่อ Google Drive</div>
     <button class="danger" id="clear">ล้างรูปทั้งหมด</button>
   </div>
 </div>
@@ -213,10 +245,18 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const DEF = {project:"", note:"", timeSrc:"exif", era:"be", pos:"br", color:"#ffffff", style:"band", size:1, showGps:true, customTime:""};
+  const DEF = {project:"", note:"", timeSrc:"exif", era:"be", pos:"br", color:"#ffffff", style:"band", size:1, showGps:true, customTime:"", gUrl:"", gKey:"", gFolder:"", gAuto:true};
   let S = {...DEF};
   try { Object.assign(S, JSON.parse(localStorage.getItem("tscam") || "{}")); } catch(e) {}
   const persist = () => { try { localStorage.setItem("tscam", JSON.stringify(S)); } catch(e) {} };
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get("drive")) S.gUrl = q.get("drive");
+    if (q.get("key")) S.gKey = q.get("key");
+    if (q.get("folder")) S.gFolder = q.get("folder");
+    if (q.get("drive") || q.get("key")) { persist(); history.replaceState(null, "", location.pathname); }
+  } catch(e) {}
+  const driveOn = () => /^https:\/\/script\.google(usercontent)?\.com\//.test(S.gUrl.trim()) && !!S.gKey.trim();
 
   const photos = []; // {file,img,exif,capturedAt,canvas,thumb,saved}
   let cur = null, downloads = null;
@@ -242,13 +282,33 @@
   $("#size").addEventListener("input", e => { S.size = +e.target.value; onChange(); });
   $("#showGps").addEventListener("change", e => { S.showGps = e.target.checked; onChange(); });
   $("#customTime").addEventListener("input", e => { S.customTime = e.target.value; onChange(); });
+  $("#gUrl").value = S.gUrl; $("#gKey").value = S.gKey; $("#gFolder").value = S.gFolder; $("#gAuto").checked = S.gAuto;
+  if (!driveOn()) $("#gSetup").open = true;
+  $("#gUrl").addEventListener("input", e => { S.gUrl = e.target.value.trim(); persist(); syncTag(); });
+  $("#gKey").addEventListener("input", e => { S.gKey = e.target.value.trim(); persist(); syncTag(); });
+  $("#gFolder").addEventListener("input", e => { S.gFolder = e.target.value; persist(); syncTag(); });
+  $("#gAuto").addEventListener("change", e => { S.gAuto = e.target.checked; persist(); });
+  const setFolder = v => { S.gFolder = v; $("#gFolder").value = v; persist(); syncTag(); };
+  const todayTH = () => { const d = new Date(); return `${pad(d.getDate())}-${pad(d.getMonth()+1)}-${d.getFullYear() + (S.era === "be" ? 543 : 0)}`; };
+  $("#fProj").onclick = () => S.project.trim() ? setFolder(S.project.trim()) : toast("ยังไม่ได้ใส่ชื่อโครงการ");
+  $("#fNote").onclick = () => S.note.trim() ? setFolder(S.note.trim()) : toast("ยังไม่ได้ใส่หมายเหตุ");
+  $("#fDate").onclick = () => setFolder((S.gFolder.trim() ? S.gFolder.trim().replace(/\/+$/, "") + "/" : "") + todayTH());
+  $("#fClear").onclick = () => setFolder("");
+  $("#gRefresh").onclick = () => loadFolders(true);
+  $("#gTest").onclick = () => loadFolders(true);
 
   function syncTag(){
     $("#tagProject").textContent = S.project.trim() || "ยังไม่ได้ตั้งชื่อโครงการ";
     const src = {exif:"เวลาที่ถ่าย", now:"เวลาปัจจุบัน", custom:"เวลากำหนดเอง"}[S.timeSrc];
     $("#tagNote").textContent = (S.note.trim() ? S.note.trim() + " · " : "") + src + " · " + (S.era === "be" ? "พ.ศ." : "ค.ศ.");
     $("#customTime").hidden = S.timeSrc !== "custom";
+    if (driveOn()) $("#tagNote").textContent = "Drive → " + (S.gFolder.trim() || driveRoot || "โฟลเดอร์หลัก") + " · " + $("#tagNote").textContent;
+    $("#upBtn").hidden = !driveOn() || !cur;
+    $("#saveTxt").hidden = driveOn();
+    $("#saveAllLbl").textContent = allLabel();
   }
+  let driveRoot = "";
+  function allLabel(){ const n = photos.length; const w = driveOn() ? "อัปโหลดทั้งหมด" : "บันทึกทั้งหมด"; return n > 1 ? `${w} (${n})` : w; }
   syncTag();
   let raf = 0;
   function onChange(){ persist(); syncTag(); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => photos.forEach(p => { p.saved = false; render(p); })); }
@@ -268,12 +328,19 @@
   $("#pick").addEventListener("change", e => { addFiles(e.target.files, false); e.target.value = ""; });
   $("#clear").onclick = () => { photos.length = 0; cur = null; $("#strip").innerHTML = ""; show(null); closeSheet(); toast("ล้างรูปแล้ว"); };
   $("#saveBtn").onclick = () => cur && save(cur);
+  $("#upBtn").onclick = () => { if (!cur) return; if (cur.up === "done") return toast("รูปนี้อัปโหลดแล้ว"); enqueue([cur]); };
   $("#delBtn").onclick = () => {
     if (!cur) return;
     const i = photos.indexOf(cur); photos.splice(i, 1); cur.thumb.remove();
     show(photos[Math.min(i, photos.length - 1)] || null);
   };
   $("#saveAll").onclick = async () => {
+    if (driveOn()) {
+      if (!photos.length) return toast("ยังไม่มีรูป");
+      const todo = photos.filter(p => p.up !== "done" && p.up !== "up" && p.up !== "wait");
+      if (!todo.length) return toast("อัปโหลดครบทุกรูปแล้ว");
+      return enqueue(todo);
+    }
     const todo = photos.filter(p => !p.saved);
     if (!photos.length) return toast("ยังไม่มีรูป");
     if (!todo.length) return toast("บันทึกครบทุกรูปแล้ว");
@@ -286,16 +353,17 @@
     if (!files.length) return;
     $("#busy").classList.add("on");
     try { await Promise.all([document.fonts.load("700 40px Sarabun"), document.fonts.load("600 40px Sarabun")]); } catch(e) {}
-    let last = null;
+    let last = null; const added = [];
     for (const file of files) {
       try {
         const [img, exif] = await Promise.all([loadImage(file), readExif(file)]);
         const p = {file, img, exif, capturedAt: fromCamera ? new Date() : null, canvas: document.createElement("canvas"), saved:false};
-        render(p); addThumb(p); photos.push(p); last = p;
+        render(p); addThumb(p); photos.push(p); last = p; added.push(p);
       } catch(err) { toast("เปิดไฟล์ " + file.name + " ไม่ได้"); }
     }
     $("#busy").classList.remove("on");
     if (last) show(last);
+    if (fromCamera && S.gAuto && driveOn() && added.length) enqueue(added);
   }
   function loadImage(file){
     return new Promise((res, rej) => {
@@ -314,14 +382,14 @@
   function show(p){
     cur = p;
     stage.querySelectorAll("canvas").forEach(c => c.remove());
-    $("#empty").hidden = !!p; $("#overlay").hidden = !p; $("#badge").hidden = !p;
+    $("#empty").hidden = !!p; $("#overlay").hidden = !p; $("#badge").hidden = !p; $("#upBtn").hidden = !p || !driveOn();
     photos.forEach(x => x.thumb.classList.toggle("on", x === p));
     if (p) {
       stage.insertBefore(p.canvas, $("#badge"));
-      $("#badge").textContent = `${photos.indexOf(p)+1}/${photos.length} · ${pickTime(p).src}`;
+      setBadge(p);
       p.thumb.scrollIntoView({behavior:"smooth", inline:"center", block:"nearest"});
     }
-    $("#saveAllLbl").textContent = photos.length > 1 ? `บันทึกทั้งหมด (${photos.length})` : "บันทึกทั้งหมด";
+    $("#saveAllLbl").textContent = allLabel();
   }
   function markSaved(p){
     p.saved = true;
@@ -393,7 +461,7 @@
       ctx.restore();
       ty += lh(l);
     });
-    if (p === cur) $("#badge").textContent = `${photos.indexOf(p)+1}/${photos.length} · ${t.src}`;
+    if (p === cur) setBadge(p);
     p.blob = null; clearTimeout(p.bt);
     p.bt = setTimeout(() => cv.toBlob(b => { p.blob = b; }, "image/jpeg", 0.92), 250);
   }
@@ -441,6 +509,77 @@
       return false;
     }
   }
+
+  // ---------- Google Drive ----------
+  function setBadge(p){
+    const st = {wait:" · รอส่ง", up:" · กำลังส่ง…", done:" · ใน Drive ✓", err:" · ส่งไม่สำเร็จ"}[p.up] || "";
+    $("#badge").textContent = `${photos.indexOf(p)+1}/${photos.length}${st}`;
+  }
+  function setUp(p, state){
+    p.up = state;
+    let el = p.thumb.querySelector(".st");
+    if (!el) { el = document.createElement("span"); p.thumb.append(el); }
+    el.className = "st " + state;
+    el.innerHTML = state === "up" || state === "wait" ? "<i></i>"
+      : state === "done" ? '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M12 6v8M12 18v.5"/></svg>';
+    if (state === "up" || state === "wait") el.className = "st up";
+    if (p === cur) setBadge(p);
+  }
+  const queue = []; let running = false;
+  function enqueue(list){
+    if (!driveOn()) { openSheet(); $("#gSetup").open = true; return toast("ตั้งค่าการเชื่อมต่อ Google Drive ก่อน"); }
+    list.forEach(p => { p.folder = S.gFolder.trim(); setUp(p, "wait"); queue.push(p); });
+    runQueue();
+  }
+  async function runQueue(){
+    if (running) return; running = true;
+    let ok = 0, fail = 0;
+    while (queue.length) {
+      const p = queue.shift();
+      if (!photos.includes(p)) continue;
+      setUp(p, "up");
+      try { await uploadOne(p); setUp(p, "done"); ok++; }
+      catch (e) { setUp(p, "err"); fail++; toast("อัปโหลดไม่สำเร็จ: " + (e.message || e)); }
+    }
+    running = false;
+    if (ok && !fail) toast(ok > 1 ? `อัปโหลดขึ้น Drive แล้ว ${ok} รูป` : "อัปโหลดขึ้น Drive แล้ว");
+    else if (ok && fail) toast(`อัปโหลดแล้ว ${ok} รูป ไม่สำเร็จ ${fail} รูป (กดอัปโหลดอีกครั้งได้)`);
+  }
+  function b64(blob){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); }); }
+  async function uploadOne(p){
+    const blob = await getBlob(p);
+    const t = pickTime(p);
+    const body = JSON.stringify({
+      key: S.gKey.trim(), folder: p.folder, name: nameFor(p), mime: "image/jpeg", data: await b64(blob),
+      description: [fmtDate(t.d) + " " + fmtTime(t.d), S.project.trim(), S.note.trim()].filter(Boolean).join(" | ")
+    });
+    let res;
+    try { res = await fetch(S.gUrl.trim(), {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body}); }
+    catch (e) { throw new Error(navigator.onLine === false ? "ไม่มีอินเทอร์เน็ต" : "ติดต่อ Google ไม่ได้"); }
+    let j; try { j = await res.json(); } catch(e) { throw new Error("Web App ตอบกลับไม่ถูกต้อง (ตรวจสิทธิ์การเข้าถึงเป็น Anyone)"); }
+    if (!j.ok) throw new Error(j.error || "ผิดพลาด");
+    p.driveUrl = j.url;
+    return j;
+  }
+  async function loadFolders(verbose){
+    const st = $("#gStatus");
+    if (!driveOn()) { st.className = "status err"; st.textContent = "ใส่ Web App URL และรหัสลับก่อน"; $("#gSetup").open = true; return; }
+    st.className = "status"; st.textContent = "กำลังเชื่อมต่อ…";
+    try {
+      const u = S.gUrl.trim() + (S.gUrl.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(S.gKey.trim());
+      const j = await (await fetch(u)).json();
+      if (!j.ok) throw new Error(j.error || "ผิดพลาด");
+      driveRoot = j.root;
+      const dl = $("#gFolders"); dl.innerHTML = "";
+      j.folders.forEach(n => { const o = document.createElement("option"); o.value = n; dl.append(o); });
+      st.className = "status ok"; st.textContent = `เชื่อมต่อแล้ว · โฟลเดอร์หลัก “${j.root}” · มีโฟลเดอร์ย่อย ${j.folders.length} โฟลเดอร์`;
+      $("#gSetup").open = false; syncTag();
+    } catch (e) {
+      st.className = "status err"; st.textContent = "เชื่อมต่อไม่ได้: " + (e.message === "Failed to fetch" ? "ตรวจ URL หรืออินเทอร์เน็ต" : e.message);
+    }
+  }
+  if (driveOn()) loadFolders(false);
 
   let tt = 0;
   function toast(m){ const el = $("#toast"); el.textContent = m; el.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("show"), 2400); }
