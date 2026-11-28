@@ -348,11 +348,20 @@
     for (const p of todo) { if (!(await save(p))) break; }
   };
 
+  let fontsOk = null;
+  function fontsReady(){
+    if (!fontsOk) fontsOk = Promise.all(["400", "600", "700"].map(w => document.fonts.load(`${w} 40px Sarabun`, "กขคงจ ส. 0123456789 ABC"))).catch(() => {});
+    return fontsOk;
+  }
+  fontsReady();
+  // re-draw if a font finishes loading after a photo was already rendered
+  try { document.fonts.addEventListener("loadingdone", () => photos.forEach(render)); } catch(e) {}
+
   async function addFiles(list, fromCamera){
     const files = [...list];
     if (!files.length) return;
     $("#busy").classList.add("on");
-    try { await Promise.all([document.fonts.load("700 40px Sarabun"), document.fonts.load("600 40px Sarabun")]); } catch(e) {}
+    await fontsReady();
     let last = null; const added = [];
     for (const file of files) {
       try {
@@ -429,9 +438,17 @@
     lines.forEach(l => { l.size = Math.round(l.size); l.font = `${l.weight} ${l.size}px Sarabun, sans-serif`; });
 
     const padX = base * 0.75, padY = base * 0.55, margin = base * 0.8;
+    const maxW = w - margin * 2 - padX * 2 - base * 0.35;
     let bw = 0;
-    lines.forEach(l => { ctx.font = l.font; bw = Math.max(bw, ctx.measureText(l.txt).width); });
-    bw = Math.min(bw, w - margin * 2 - padX * 2);
+    lines.forEach(l => {
+      ctx.font = l.font; l.w = ctx.measureText(l.txt).width;
+      if (l.w > maxW) {
+        l.size = Math.max(8, Math.floor(l.size * maxW / l.w));
+        l.font = `${l.weight} ${l.size}px Sarabun, sans-serif`;
+        ctx.font = l.font; l.w = ctx.measureText(l.txt).width;
+      }
+      bw = Math.max(bw, l.w);
+    });
     const lh = l => l.size * 1.22;
     const bh = lines.reduce((a, l) => a + lh(l), 0);
     const right = S.pos.endsWith("r"), bottom = S.pos.startsWith("b");
@@ -448,16 +465,17 @@
       rr(ctx, ax, by + padY, base * 0.12, boxH - padY * 2, base * 0.06); ctx.fill();
     }
     ctx.textBaseline = "top";
-    ctx.textAlign = right ? "right" : "left";
-    const tx = right ? bx + boxW - padX - base * 0.35 : bx + padX + base * 0.35;
+    ctx.textAlign = "left";
+    const edge = right ? bx + boxW - padX - base * 0.35 : bx + padX + base * 0.35;
     let ty = by + padY;
     lines.forEach(l => {
       ctx.font = l.font;
+      const tx = right ? edge - l.w : edge;
       ctx.save();
       ctx.shadowColor = "rgba(0,0,0,.8)";
       ctx.shadowBlur = S.style === "shadow" ? base * 0.4 : base * 0.08;
-      if (S.style === "shadow") { ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2, l.size * 0.09); ctx.strokeStyle = "rgba(0,0,0,.65)"; ctx.strokeText(l.txt, tx, ty, bw); }
-      ctx.fillStyle = l.color; ctx.fillText(l.txt, tx, ty, bw);
+      if (S.style === "shadow") { ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2, l.size * 0.09); ctx.strokeStyle = "rgba(0,0,0,.65)"; ctx.strokeText(l.txt, tx, ty); }
+      ctx.fillStyle = l.color; ctx.fillText(l.txt, tx, ty);
       ctx.restore();
       ty += lh(l);
     });
