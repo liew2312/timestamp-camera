@@ -467,10 +467,14 @@
   }
   const getBlob = p => p.blob ? Promise.resolve(p.blob) : new Promise(r => p.canvas.toBlob(r, "image/jpeg", 0.92));
   const isTouch = matchMedia("(pointer:coarse)").matches;
+  // ชื่อไฟล์: โครงการ_แปลง_วันที่_เวลา.jpg  (ช่องว่างในแต่ละส่วนเปลี่ยนเป็น "-")
+  const part = (v, n) => v.trim().replace(/[\\/:*?"<>|_]+/g, "").replace(/\s+/g, "-").slice(0, n);
   function nameFor(p){
-    const t = pickTime(p);
-    const proj = S.project.trim().replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, "_").slice(0, 40);
-    return `${proj ? proj + "_" : ""}${fileStamp(t.d)}.jpg`;
+    const d = pickTime(p).d;
+    const y = d.getFullYear() + (S.era === "be" ? 543 : 0);
+    const date = `${pad(d.getDate())}-${pad(d.getMonth()+1)}-${y}`;
+    const time = `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    return [part(S.project, 40), part(S.note, 40), date, time].filter(Boolean).join("_") + ".jpg";
   }
   // Mobile browsers (outside claude.ai): use the share sheet so photos go straight to the gallery
   async function shareFiles(list){
