@@ -123,6 +123,14 @@
   .thumb .st.up i{width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:sp .8s linear infinite}
   .thumb .st.done{background:#2f8cff}
   .thumb .st.err{background:#e5484d}
+  .flist{max-height:260px;overflow-y:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface2)}
+  .flist button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 14px;font-size:15px;border-bottom:1px solid var(--line)}
+  .flist button:last-child{border-bottom:0}
+  .flist button svg{width:18px;height:18px;flex:none;color:#7fb4ff}
+  .flist button .d{color:var(--muted)}
+  .flist button[aria-pressed=true]{background:rgba(255,106,43,.14);color:var(--ink)}
+  .flist .new svg{color:var(--accent)}
+  .flist .hint{padding:12px 14px;font-size:13px;color:var(--muted)}
   .tag .drive{display:inline-flex;align-items:center;gap:4px;color:#7fb4ff}
   .danger{height:48px;border-radius:14px;background:rgba(255,80,80,.1);color:#ff7b7b;font-weight:600;font-size:15px}
 
@@ -225,15 +233,15 @@
     <label class="switch">แสดงพิกัด GPS (ถ้ารูปมีข้อมูล)<input id="showGps" type="checkbox"></label>
     <div class="sec"><svg viewBox="0 0 24 24" fill="none" stroke="#7fb4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 01-.9-8.9A6 6 0 0117.8 8 4 4 0 0117 18"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>Google Drive</div>
     <div class="field"><span>โฟลเดอร์ที่จะบันทึก (สร้างให้อัตโนมัติถ้ายังไม่มี · ใช้ / แยกโฟลเดอร์ย่อย)</span>
-      <div class="hrow"><input class="input" id="gFolder" list="gFolders" placeholder="เช่น บ้านเลขที่ 99-12 หรือ Centro/แปลง A-12" autocomplete="off"><button class="sbtn" id="gRefresh" aria-label="โหลดรายชื่อโฟลเดอร์">↻</button></div>
-      <datalist id="gFolders"></datalist>
+      <div class="hrow"><input class="input" id="gFolder" placeholder="พิมพ์เพื่อค้นหา หรือตั้งชื่อโฟลเดอร์ใหม่" autocomplete="off"><button class="sbtn" id="gRefresh" aria-label="โหลดรายชื่อโฟลเดอร์">↻</button></div>
+      <div class="flist" id="fList"><div class="hint">เชื่อมต่อแล้วจะแสดงโฟลเดอร์ทั้งหมดใน Drive ให้เลือก</div></div>
       <div class="chiprow"><button id="fProj">ใช้ชื่อโครงการ</button><button id="fNote">ใช้หมายเหตุ</button><button id="fDate">+ วันที่วันนี้</button><button id="fClear">ล้าง</button></div>
     </div>
     <label class="switch">อัปโหลดขึ้น Drive อัตโนมัติหลังถ่าย<input id="gAuto" type="checkbox"></label>
+    <div class="field" id="gKeyRow"><span>รหัสทีม (ใส่ครั้งเดียวต่อเครื่อง)</span><input class="input" id="gKey" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="วางรหัสทีมที่ได้รับ"></div>
     <details class="field" id="gSetup">
-      <summary class="status" style="cursor:pointer">ตั้งค่าการเชื่อมต่อ (ทำครั้งเดียว)</summary>
+      <summary class="status" style="cursor:pointer">ตั้งค่าขั้นสูง</summary>
       <div class="field" style="margin-top:10px"><span>Web App URL (จาก Google Apps Script)</span><input class="input" id="gUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></div>
-      <div class="field"><span>รหัสลับ</span><input class="input" id="gKey" type="password" autocomplete="off"></div>
     </details>
     <div class="hrow"><button class="sbtn acc" id="gTest" style="flex:1">ทดสอบการเชื่อมต่อ</button></div>
     <div class="status" id="gStatus">ยังไม่ได้เชื่อมต่อ Google Drive</div>
@@ -246,15 +254,17 @@
 (() => {
   const $ = s => document.querySelector(s);
   const DEF = {project:"", note:"", timeSrc:"exif", era:"be", pos:"br", color:"#ffffff", style:"band", size:1, showGps:true, customTime:"", gUrl:"", gKey:"", gFolder:"", gAuto:true};
+  const DEFAULT_GURL = "https://script.google.com/macros/s/AKfycbxuk79cwVcef6ylQsbSi8hwMSu3efvsgTLLCiXbq_kkONBOrIuu0RmAyLKM9UBboWw4/exec";
   let S = {...DEF};
   try { Object.assign(S, JSON.parse(localStorage.getItem("tscam") || "{}")); } catch(e) {}
   const persist = () => { try { localStorage.setItem("tscam", JSON.stringify(S)); } catch(e) {} };
+  if (!S.gUrl) S.gUrl = DEFAULT_GURL;
   try {
     const q = new URLSearchParams(location.search);
     if (q.get("drive")) S.gUrl = q.get("drive");
     if (q.get("key")) S.gKey = q.get("key");
     if (q.get("folder")) S.gFolder = q.get("folder");
-    if (q.get("drive") || q.get("key")) { persist(); history.replaceState(null, "", location.pathname); }
+    if (q.get("drive") || q.get("key")) persist();
   } catch(e) {}
   const driveOn = () => /^https:\/\/script\.google(usercontent)?\.com\//.test(S.gUrl.trim()) && !!S.gKey.trim();
 
@@ -283,12 +293,12 @@
   $("#showGps").addEventListener("change", e => { S.showGps = e.target.checked; onChange(); });
   $("#customTime").addEventListener("input", e => { S.customTime = e.target.value; onChange(); });
   $("#gUrl").value = S.gUrl; $("#gKey").value = S.gKey; $("#gFolder").value = S.gFolder; $("#gAuto").checked = S.gAuto;
-  if (!driveOn()) $("#gSetup").open = true;
+  $("#gKeyRow").hidden = driveOn();
   $("#gUrl").addEventListener("input", e => { S.gUrl = e.target.value.trim(); persist(); syncTag(); });
-  $("#gKey").addEventListener("input", e => { S.gKey = e.target.value.trim(); persist(); syncTag(); });
-  $("#gFolder").addEventListener("input", e => { S.gFolder = e.target.value; persist(); syncTag(); });
+  $("#gKey").addEventListener("input", e => { S.gKey = e.target.value.trim(); persist(); syncTag(); if (S.gKey.length >= 16) loadFolders(true); });
+  $("#gFolder").addEventListener("input", e => { S.gFolder = e.target.value; persist(); syncTag(); renderFolders(); });
   $("#gAuto").addEventListener("change", e => { S.gAuto = e.target.checked; persist(); });
-  const setFolder = v => { S.gFolder = v; $("#gFolder").value = v; persist(); syncTag(); };
+  const setFolder = v => { S.gFolder = v; $("#gFolder").value = v; persist(); syncTag(); renderFolders(); };
   const todayTH = () => { const d = new Date(); return `${pad(d.getDate())}-${pad(d.getMonth()+1)}-${d.getFullYear() + (S.era === "be" ? 543 : 0)}`; };
   $("#fProj").onclick = () => S.project.trim() ? setFolder(S.project.trim()) : toast("ยังไม่ได้ใส่ชื่อโครงการ");
   $("#fNote").onclick = () => S.note.trim() ? setFolder(S.note.trim()) : toast("ยังไม่ได้ใส่หมายเหตุ");
@@ -314,7 +324,7 @@
   function onChange(){ persist(); syncTag(); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => photos.forEach(p => { p.saved = false; render(p); })); }
 
   // sheet
-  const openSheet = () => { $("#sheet").classList.add("open"); $("#scrim").classList.add("open"); };
+  const openSheet = () => { $("#sheet").classList.add("open"); $("#scrim").classList.add("open"); if (driveOn() && Date.now() - foldersAt > 60000) loadFolders(false); };
   const closeSheet = () => { document.activeElement && document.activeElement.blur(); $("#sheet").classList.remove("open"); $("#scrim").classList.remove("open"); };
   $("#openSettings").onclick = openSheet; $("#tagBtn").onclick = openSheet;
   $("#done").onclick = closeSheet; $("#scrim").onclick = closeSheet;
@@ -584,21 +594,46 @@
     p.driveUrl = j.url;
     return j;
   }
+  let allFolders = [], foldersAt = 0;
+  const ICON_F = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>';
+  const ICON_N = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  function renderFolders(){
+    const box = $("#fList"); if (!box) return;
+    if (!foldersAt) return;
+    const q = S.gFolder.trim().toLowerCase();
+    const cur = S.gFolder.trim().replace(/\/+$/, "");
+    const hit = allFolders.filter(f => !q || f.toLowerCase().includes(q) || cur === f);
+    box.innerHTML = "";
+    const add = (label, path, cls, icon, sub) => {
+      const b = document.createElement("button"); b.className = cls || "";
+      b.setAttribute("aria-pressed", String(path === cur));
+      b.innerHTML = icon; const t = document.createElement("span"); t.textContent = label; b.append(t);
+      if (sub) { const d = document.createElement("span"); d.className = "d"; d.textContent = sub; b.append(d); }
+      b.onclick = () => { setFolder(path); toast("บันทึกลงโฟลเดอร์: " + (path || driveRoot)); };
+      box.append(b);
+    };
+    add(driveRoot || "โฟลเดอร์หลัก", "", "", ICON_F, "(โฟลเดอร์หลัก)");
+    if (cur && !allFolders.includes(cur)) add(cur, cur, "new", ICON_N, "· สร้างใหม่ตอนอัปโหลด");
+    hit.forEach(f => add(f, f, "", ICON_F));
+    if (!hit.length && !cur) { const h = document.createElement("div"); h.className = "hint"; h.textContent = "ยังไม่มีโฟลเดอร์ย่อย พิมพ์ชื่อด้านบนเพื่อสร้างใหม่"; box.append(h); }
+  }
   async function loadFolders(verbose){
     const st = $("#gStatus");
-    if (!driveOn()) { st.className = "status err"; st.textContent = "ใส่ Web App URL และรหัสลับก่อน"; $("#gSetup").open = true; return; }
+    if (!driveOn()) { st.className = "status err"; st.textContent = "ใส่รหัสทีมก่อน"; $("#gKeyRow").hidden = false; return; }
     st.className = "status"; st.textContent = "กำลังเชื่อมต่อ…";
     try {
       const u = S.gUrl.trim() + (S.gUrl.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(S.gKey.trim());
       const j = await (await fetch(u)).json();
       if (!j.ok) throw new Error(j.error || "ผิดพลาด");
       driveRoot = j.root;
-      const dl = $("#gFolders"); dl.innerHTML = "";
-      j.folders.forEach(n => { const o = document.createElement("option"); o.value = n; dl.append(o); });
-      st.className = "status ok"; st.textContent = `เชื่อมต่อแล้ว · โฟลเดอร์หลัก “${j.root}” · มีโฟลเดอร์ย่อย ${j.folders.length} โฟลเดอร์`;
-      $("#gSetup").open = false; syncTag();
+      allFolders = (j.folders || []).slice().sort((x, y) => x.localeCompare(y, "th"));
+      foldersAt = Date.now();
+      renderFolders();
+      st.className = "status ok"; st.textContent = `เชื่อมต่อแล้ว · “${j.root}” · ${allFolders.length} โฟลเดอร์${j.truncated ? " (แสดงบางส่วน)" : ""}`;
+      $("#gKeyRow").hidden = true; syncTag();
     } catch (e) {
-      st.className = "status err"; st.textContent = "เชื่อมต่อไม่ได้: " + (e.message === "Failed to fetch" ? "ตรวจ URL หรืออินเทอร์เน็ต" : e.message);
+      st.className = "status err"; st.textContent = "เชื่อมต่อไม่ได้: " + (e.message === "Failed to fetch" ? "ตรวจอินเทอร์เน็ต" : e.message);
+      if (/รหัส/.test(e.message)) $("#gKeyRow").hidden = false;
     }
   }
   if (driveOn()) loadFolders(false);
