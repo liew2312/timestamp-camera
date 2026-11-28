@@ -13,10 +13,19 @@ function doGet(e) {
   if (p.key !== SECRET_KEY) return json_({ ok: false, error: 'รหัสไม่ถูกต้อง' });
   const root = DriveApp.getFolderById(ROOT_FOLDER_ID);
   const folders = [];
-  const it = root.getFolders();
-  while (it.hasNext() && folders.length < 200) folders.push(it.next().getName());
-  folders.sort();
-  return json_({ ok: true, root: root.getName(), folders: folders });
+  const MAX = 500, DEPTH = 4;
+  let truncated = false;
+  (function walk(folder, prefix, depth) {
+    const it = folder.getFolders();
+    while (it.hasNext()) {
+      if (folders.length >= MAX) { truncated = true; return; }
+      const f = it.next();
+      const path = prefix ? prefix + '/' + f.getName() : f.getName();
+      folders.push(path);
+      if (depth < DEPTH) walk(f, path, depth + 1);
+    }
+  })(root, '', 1);
+  return json_({ ok: true, root: root.getName(), folders: folders, truncated: truncated });
 }
 
 function doPost(e) {
