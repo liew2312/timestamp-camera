@@ -296,9 +296,9 @@
   $("#gKeyRow").hidden = driveOn();
   $("#gUrl").addEventListener("input", e => { S.gUrl = e.target.value.trim(); persist(); syncTag(); });
   $("#gKey").addEventListener("input", e => { S.gKey = e.target.value.trim(); persist(); syncTag(); if (S.gKey.length >= 16) loadFolders(true); });
-  $("#gFolder").addEventListener("input", e => { S.gFolder = e.target.value; persist(); syncTag(); renderFolders(); });
+  $("#gFolder").addEventListener("input", e => { S.gFolder = e.target.value; persist(); syncTag(); renderFolders(); photos.filter(editable).forEach(p => p.cfg.gFolder = S.gFolder.trim()); });
   $("#gAuto").addEventListener("change", e => { S.gAuto = e.target.checked; persist(); });
-  const setFolder = v => { S.gFolder = v; $("#gFolder").value = v; persist(); syncTag(); renderFolders(); };
+  const setFolder = v => { S.gFolder = v; $("#gFolder").value = v; persist(); syncTag(); renderFolders(); photos.filter(editable).forEach(p => p.cfg.gFolder = v.trim()); };
   const todayTH = () => { const d = new Date(); return `${pad(d.getDate())}-${pad(d.getMonth()+1)}-${d.getFullYear() + (S.era === "be" ? 543 : 0)}`; };
   $("#fProj").onclick = () => S.project.trim() ? setFolder(S.project.trim()) : toast("ยังไม่ได้ใส่ชื่อโครงการ");
   $("#fNote").onclick = () => S.note.trim() ? setFolder(S.note.trim()) : toast("ยังไม่ได้ใส่หมายเหตุ");
@@ -321,7 +321,7 @@
   function allLabel(){ const n = photos.length; const w = driveOn() ? "อัปโหลดทั้งหมด" : "บันทึกทั้งหมด"; return n > 1 ? `${w} (${n})` : w; }
   syncTag();
   let raf = 0;
-  function onChange(){ persist(); syncTag(); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => photos.forEach(p => { p.saved = false; render(p); })); }
+  function onChange(){ persist(); syncTag(); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => photos.filter(editable).forEach(p => { p.cfg = snap(); render(p); })); }
 
   // sheet
   const openSheet = () => { $("#sheet").classList.add("open"); $("#scrim").classList.add("open"); if (driveOn() && Date.now() - foldersAt > 60000) loadFolders(false); };
@@ -358,6 +358,9 @@
     for (const p of todo) { if (!(await save(p))) break; }
   };
 
+  // each photo keeps the text/style/folder that were set when it was taken
+  const snap = () => ({project:S.project, note:S.note, gFolder:S.gFolder.trim(), timeSrc:S.timeSrc, era:S.era, pos:S.pos, color:S.color, style:S.style, size:S.size, showGps:S.showGps, customTime:S.customTime});
+  const editable = p => !p.up && !p.saved;   // never queued/uploaded/saved → still follows the settings
   let fontsOk = null;
   function fontsReady(){
     if (!fontsOk) fontsOk = Promise.all(["400", "600", "700"].map(w => document.fonts.load(`${w} 40px Sarabun`, "กขคงจ ส. 0123456789 ABC"))).catch(() => {});
@@ -365,7 +368,7 @@
   }
   fontsReady();
   // re-draw if a font finishes loading after a photo was already rendered
-  try { document.fonts.addEventListener("loadingdone", () => photos.forEach(render)); } catch(e) {}
+  try { document.fonts.addEventListener("loadingdone", () => photos.filter(p => !p.light).forEach(render)); } catch(e) {}
 
   async function addFiles(list, fromCamera){
     const files = [...list];
@@ -376,7 +379,7 @@
     for (const file of files) {
       try {
         const [img, exif] = await Promise.all([loadImage(file), readExif(file)]);
-        const p = {file, img, exif, capturedAt: fromCamera ? new Date() : null, canvas: document.createElement("canvas"), saved:false};
+        const p = {file, img, exif, capturedAt: fromCamera ? new Date() : null, canvas: document.createElement("canvas"), saved:false, cfg: snap()};
         render(p); addThumb(p); photos.push(p); last = p; added.push(p);
       } catch(err) { toast("เปิดไฟล์ " + file.name + " ไม่ได้"); }
     }
@@ -417,20 +420,23 @@
 
   // ---------- time ----------
   function pickTime(p){
-    if (S.timeSrc === "now") return {d: new Date(), src: "เวลาปัจจุบัน"};
-    if (S.timeSrc === "custom") return {d: S.customTime ? new Date(S.customTime) : new Date(), src: "เวลากำหนดเอง"};
+    const C = p.cfg || S;
+    if (C.timeSrc === "now") return {d: new Date(), src: "เวลาปัจจุบัน"};
+    if (C.timeSrc === "custom") return {d: C.customTime ? new Date(C.customTime) : new Date(), src: "เวลากำหนดเอง"};
     if (p.exif && p.exif.date) return {d: p.exif.date, src: "เวลาที่ถ่าย"};
     if (p.capturedAt) return {d: p.capturedAt, src: "เวลาที่กดถ่าย"};
     return {d: new Date(p.file.lastModified || Date.now()), src: "เวลาของไฟล์"};
   }
   const TH_DAYS = ["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."];
-  function fmtDate(d){ const y = d.getFullYear() + (S.era === "be" ? 543 : 0); return `${TH_DAYS[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth()+1)}/${y}`; }
+  function fmtDate(d, era = S.era){ const y = d.getFullYear() + (era === "be" ? 543 : 0); return `${TH_DAYS[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth()+1)}/${y}`; }
   function fmtTime(d){ return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; }
   function fileStamp(d){ return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`; }
 
   // ---------- render ----------
   const MAX = 4096;
   function render(p){
+    const C = p.cfg || S;
+    if (p.light || !p.img) return;
     const {img, canvas: cv} = p;
     let w = img.naturalWidth, h = img.naturalHeight;
     const k = Math.min(1, MAX / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k);
@@ -439,12 +445,12 @@
     ctx.drawImage(img, 0, 0, w, h);
 
     const t = pickTime(p);
-    const base = Math.max(14, Math.min(w, h) * 0.04 * S.size);
-    const lines = [{txt: fmtTime(t.d), size: base * 1.55, weight: 700, color: S.color},
-                   {txt: fmtDate(t.d), size: base * 0.95, weight: 600, color: S.color}];
-    if (S.project.trim()) lines.push({txt: S.project.trim(), size: base * 0.85, weight: 600, color: "#fff"});
-    if (S.note.trim()) lines.push({txt: S.note.trim(), size: base * 0.8, weight: 400, color: "#fff"});
-    if (S.showGps && p.exif && p.exif.lat != null) lines.push({txt: `${p.exif.lat.toFixed(6)}, ${p.exif.lon.toFixed(6)}`, size: base * 0.7, weight: 400, color: "#ddd"});
+    const base = Math.max(14, Math.min(w, h) * 0.04 * C.size);
+    const lines = [{txt: fmtTime(t.d), size: base * 1.55, weight: 700, color: C.color},
+                   {txt: fmtDate(t.d, C.era), size: base * 0.95, weight: 600, color: C.color}];
+    if (C.project.trim()) lines.push({txt: C.project.trim(), size: base * 0.85, weight: 600, color: "#fff"});
+    if (C.note.trim()) lines.push({txt: C.note.trim(), size: base * 0.8, weight: 400, color: "#fff"});
+    if (C.showGps && p.exif && p.exif.lat != null) lines.push({txt: `${p.exif.lat.toFixed(6)}, ${p.exif.lon.toFixed(6)}`, size: base * 0.7, weight: 400, color: "#ddd"});
     lines.forEach(l => { l.size = Math.round(l.size); l.font = `${l.weight} ${l.size}px Sarabun, sans-serif`; });
 
     const padX = base * 0.75, padY = base * 0.55, margin = base * 0.8;
@@ -461,16 +467,16 @@
     });
     const lh = l => l.size * 1.22;
     const bh = lines.reduce((a, l) => a + lh(l), 0);
-    const right = S.pos.endsWith("r"), bottom = S.pos.startsWith("b");
+    const right = C.pos.endsWith("r"), bottom = C.pos.startsWith("b");
     const boxW = bw + padX * 2 + base * 0.35, boxH = bh + padY * 2;
     const bx = right ? w - margin - boxW : margin;
     const by = bottom ? h - margin - boxH : margin;
 
-    if (S.style === "band") {
+    if (C.style === "band") {
       ctx.fillStyle = "rgba(0,0,0,.45)";
       rr(ctx, bx, by, boxW, boxH, base * 0.5); ctx.fill();
       // accent bar
-      ctx.fillStyle = S.color === "#ffffff" ? "#ff6a2b" : S.color;
+      ctx.fillStyle = C.color === "#ffffff" ? "#ff6a2b" : C.color;
       const ax = right ? bx + boxW - base * 0.35 - base * 0.12 : bx + base * 0.35;
       rr(ctx, ax, by + padY, base * 0.12, boxH - padY * 2, base * 0.06); ctx.fill();
     }
@@ -483,8 +489,8 @@
       const tx = right ? edge - l.w : edge;
       ctx.save();
       ctx.shadowColor = "rgba(0,0,0,.8)";
-      ctx.shadowBlur = S.style === "shadow" ? base * 0.4 : base * 0.08;
-      if (S.style === "shadow") { ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2, l.size * 0.09); ctx.strokeStyle = "rgba(0,0,0,.65)"; ctx.strokeText(l.txt, tx, ty); }
+      ctx.shadowBlur = C.style === "shadow" ? base * 0.4 : base * 0.08;
+      if (C.style === "shadow") { ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2, l.size * 0.09); ctx.strokeStyle = "rgba(0,0,0,.65)"; ctx.strokeText(l.txt, tx, ty); }
       ctx.fillStyle = l.color; ctx.fillText(l.txt, tx, ty);
       ctx.restore();
       ty += lh(l);
@@ -493,16 +499,17 @@
     p.blob = null; clearTimeout(p.bt);
     p.bt = setTimeout(() => cv.toBlob(b => { p.blob = b; }, "image/jpeg", 0.92), 250);
   }
-  const getBlob = p => p.blob ? Promise.resolve(p.blob) : new Promise(r => p.canvas.toBlob(r, "image/jpeg", 0.92));
+  const getBlob = p => p.blob ? Promise.resolve(p.blob) : new Promise(r => p.canvas.toBlob(b => { if (!p.light) p.blob = b; r(b); }, "image/jpeg", 0.92));
   const isTouch = matchMedia("(pointer:coarse)").matches;
   // ชื่อไฟล์: โครงการ_แปลง_วันที่_เวลา.jpg  (ช่องว่างในแต่ละส่วนเปลี่ยนเป็น "-")
   const part = (v, n) => v.trim().replace(/[\\/:*?"<>|_]+/g, "").replace(/\s+/g, "-").slice(0, n);
   function nameFor(p){
+    const C = p.cfg || S;
     const d = pickTime(p).d;
-    const y = d.getFullYear() + (S.era === "be" ? 543 : 0);
+    const y = d.getFullYear() + (C.era === "be" ? 543 : 0);
     const date = `${pad(d.getDate())}-${pad(d.getMonth()+1)}-${y}`;
     const time = `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
-    return [part(S.project, 40), part(S.note, 40), date, time].filter(Boolean).join("_") + ".jpg";
+    return [part(C.project, 40), part(C.note, 40), date, time].filter(Boolean).join("_") + ".jpg";
   }
   // Mobile browsers (outside claude.ai): use the share sheet so photos go straight to the gallery
   async function shareFiles(list){
@@ -545,7 +552,8 @@
   // ---------- Google Drive ----------
   function setBadge(p){
     const st = {wait:" · รอส่ง", up:" · กำลังส่ง…", done:" · ใน Drive ✓", err:" · ส่งไม่สำเร็จ"}[p.up] || "";
-    $("#badge").textContent = `${photos.indexOf(p)+1}/${photos.length}${st}`;
+    const f = (p.cfg && p.cfg.gFolder) || "";
+    $("#badge").textContent = `${photos.indexOf(p)+1}/${photos.length}${f ? " · " + f : ""}${st}`;
   }
   function setUp(p, state){
     p.up = state;
@@ -561,7 +569,7 @@
   const queue = []; let running = false;
   function enqueue(list){
     if (!driveOn()) { openSheet(); $("#gSetup").open = true; return toast("ตั้งค่าการเชื่อมต่อ Google Drive ก่อน"); }
-    list.forEach(p => { p.folder = S.gFolder.trim(); setUp(p, "wait"); queue.push(p); });
+    list.forEach(p => { p.folder = (p.cfg || S).gFolder; setUp(p, "wait"); queue.push(p); });
     runQueue();
   }
   async function runQueue(){
@@ -571,20 +579,35 @@
       const p = queue.shift();
       if (!photos.includes(p)) continue;
       setUp(p, "up");
-      try { await uploadOne(p); setUp(p, "done"); ok++; }
+      try { await uploadOne(p); setUp(p, "done"); ok++; lighten(p); }
       catch (e) { setUp(p, "err"); fail++; toast("อัปโหลดไม่สำเร็จ: " + (e.message || e)); }
     }
     running = false;
     if (ok && !fail) toast(ok > 1 ? `อัปโหลดขึ้น Drive แล้ว ${ok} รูป` : "อัปโหลดขึ้น Drive แล้ว");
     else if (ok && fail) toast(`อัปโหลดแล้ว ${ok} รูป ไม่สำเร็จ ${fail} รูป (กดอัปโหลดอีกครั้งได้)`);
   }
+  // free the full-resolution canvas/image once a photo is safely in Drive (keeps the JPEG for "save to phone")
+  async function lighten(p){
+    if (p.light) return;
+    p.blob = await getBlob(p);
+    const k = Math.min(1, 1280 / Math.max(p.canvas.width, p.canvas.height));
+    const c = document.createElement("canvas"); c.width = Math.round(p.canvas.width * k); c.height = Math.round(p.canvas.height * k);
+    c.getContext("2d").drawImage(p.canvas, 0, 0, c.width, c.height);
+    const old = p.canvas; p.canvas = c; p.light = true;
+    if (old.parentNode) old.replaceWith(c);
+    old.width = old.height = 0;
+    const im = p.thumb.querySelector("img"); im.src = c.toDataURL("image/jpeg", 0.6);
+    try { URL.revokeObjectURL(p.img.src); } catch(e) {}
+    p.img = null;
+  }
   function b64(blob){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); }); }
   async function uploadOne(p){
+    const C = p.cfg || S;
     const blob = await getBlob(p);
     const t = pickTime(p);
     const body = JSON.stringify({
       key: S.gKey.trim(), folder: p.folder, name: nameFor(p), mime: "image/jpeg", data: await b64(blob),
-      description: [fmtDate(t.d) + " " + fmtTime(t.d), S.project.trim(), S.note.trim()].filter(Boolean).join(" | ")
+      description: [fmtDate(t.d, C.era) + " " + fmtTime(t.d), C.project.trim(), C.note.trim()].filter(Boolean).join(" | ")
     });
     let res;
     try { res = await fetch(S.gUrl.trim(), {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body}); }
