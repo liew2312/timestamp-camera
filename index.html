@@ -336,11 +336,19 @@
   // ---------- inputs ----------
   $("#cam").addEventListener("change", e => { addFiles(e.target.files, true); e.target.value = ""; });
   $("#pick").addEventListener("change", e => { addFiles(e.target.files, false); e.target.value = ""; });
-  $("#clear").onclick = () => { photos.length = 0; cur = null; $("#strip").innerHTML = ""; show(null); closeSheet(); toast("ล้างรูปแล้ว"); };
+  const unsent = () => photos.filter(p => p.qid && p.up !== "done");
+  $("#clear").onclick = () => {
+    const n = unsent().length;
+    if (n && !confirm(`มี ${n} รูปที่ยังไม่ขึ้น Drive ถ้าล้างตอนนี้รูปเหล่านี้จะหาย ล้างเลยไหม?`)) return;
+    unsent().forEach(p => store.del(p.qid));
+    queue.length = 0; photos.length = 0; cur = null; $("#strip").innerHTML = ""; show(null); closeSheet(); toast("ล้างรูปแล้ว");
+  };
   $("#saveBtn").onclick = () => cur && save(cur);
   $("#upBtn").onclick = () => { if (!cur) return; if (cur.up === "done") return toast("รูปนี้อัปโหลดแล้ว"); enqueue([cur]); };
   $("#delBtn").onclick = () => {
     if (!cur) return;
+    if (cur.qid && cur.up !== "done" && !confirm("รูปนี้ยังไม่ขึ้น Drive ลบทิ้งเลยไหม?")) return;
+    if (cur.qid) store.del(cur.qid);
     const i = photos.indexOf(cur); photos.splice(i, 1); cur.thumb.remove();
     show(photos[Math.min(i, photos.length - 1)] || null);
   };
@@ -513,7 +521,7 @@
   }
   // Mobile browsers (outside claude.ai): use the share sheet so photos go straight to the gallery
   async function shareFiles(list){
-    const files = await Promise.all(list.map(async p => new File([await getBlob(p)], nameFor(p), {type:"image/jpeg"})));
+    const files = await Promise.all(list.map(async p => new File([await getBlob(p)], p.fname || nameFor(p), {type:"image/jpeg"})));
     if (!(navigator.canShare && navigator.canShare({files}))) return null;
     try { await navigator.share({files}); list.forEach(markSaved); toast(list.length > 1 ? `ส่งออก ${list.length} รูปแล้ว` : "ส่งออกรูปแล้ว"); return true; }
     catch(e) { if (e.name === "AbortError") { toast("ยกเลิกการบันทึก"); return false; } return null; }
@@ -524,7 +532,7 @@
   async function save(p){
     if (!downloads && isTouch) { const r = await shareFiles([p]); if (r !== null) return r; }
     const blob = await getBlob(p);
-    const name = nameFor(p);
+    const name = p.fname || nameFor(p);
     if (!downloads) {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob); a.download = name;
@@ -567,9 +575,22 @@
     if (p === cur) setBadge(p);
   }
   const queue = []; let running = false;
-  function enqueue(list){
-    if (!driveOn()) { openSheet(); $("#gSetup").open = true; return toast("ตั้งค่าการเชื่อมต่อ Google Drive ก่อน"); }
-    list.forEach(p => { p.folder = (p.cfg || S).gFolder; setUp(p, "wait"); queue.push(p); });
+  async function enqueue(list){
+    if (!driveOn()) { openSheet(); return toast("ใส่รหัสทีมก่อน"); }
+    list = list.filter(p => p.up !== "wait" && p.up !== "up" && p.up !== "done");
+    for (const p of list) {
+      setUp(p, "wait");
+      if (!p.qid) {
+        const C = p.cfg || S, t = pickTime(p);
+        p.qid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        p.folder = C.gFolder;
+        p.fname = nameFor(p);
+        p.desc = [fmtDate(t.d, C.era) + " " + fmtTime(t.d), C.project.trim(), C.note.trim()].filter(Boolean).join(" | ");
+        p.blob = await getBlob(p);
+        await store.put({id: p.qid, blob: p.blob, name: p.fname, folder: p.folder, desc: p.desc, at: Date.now()});
+      }
+      queue.push(p);
+    }
     runQueue();
   }
   async function runQueue(){
@@ -579,7 +600,7 @@
       const p = queue.shift();
       if (!photos.includes(p)) continue;
       setUp(p, "up");
-      try { await uploadOne(p); setUp(p, "done"); ok++; lighten(p); }
+      try { await uploadOne(p); setUp(p, "done"); ok++; store.del(p.qid); lighten(p); }
       catch (e) { setUp(p, "err"); fail++; toast("อัปโหลดไม่สำเร็จ: " + (e.message || e)); }
     }
     running = false;
@@ -589,7 +610,7 @@
   // free the full-resolution canvas/image once a photo is safely in Drive (keeps the JPEG for "save to phone")
   async function lighten(p){
     if (p.light) return;
-    p.blob = await getBlob(p);
+    p.blob = p.blob || await getBlob(p);
     const k = Math.min(1, 1280 / Math.max(p.canvas.width, p.canvas.height));
     const c = document.createElement("canvas"); c.width = Math.round(p.canvas.width * k); c.height = Math.round(p.canvas.height * k);
     c.getContext("2d").drawImage(p.canvas, 0, 0, c.width, c.height);
@@ -602,12 +623,9 @@
   }
   function b64(blob){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); }); }
   async function uploadOne(p){
-    const C = p.cfg || S;
-    const blob = await getBlob(p);
-    const t = pickTime(p);
+    const blob = p.blob || await getBlob(p);
     const body = JSON.stringify({
-      key: S.gKey.trim(), folder: p.folder, name: nameFor(p), mime: "image/jpeg", data: await b64(blob),
-      description: [fmtDate(t.d, C.era) + " " + fmtTime(t.d), C.project.trim(), C.note.trim()].filter(Boolean).join(" | ")
+      key: S.gKey.trim(), folder: p.folder, name: p.fname || nameFor(p), mime: "image/jpeg", data: await b64(blob), description: p.desc || ""
     });
     let res;
     try { res = await fetch(S.gUrl.trim(), {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body}); }
@@ -660,6 +678,52 @@
     }
   }
   if (driveOn()) loadFolders(false);
+
+  // ---------- pending uploads survive closing the app (IndexedDB) ----------
+  const store = (() => {
+    let dbp = null;
+    const db = () => dbp || (dbp = new Promise((res, rej) => {
+      const r = indexedDB.open("tscam", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("pending", {keyPath: "id"});
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    }));
+    const tx = (mode, fn) => db().then(d => new Promise((res, rej) => {
+      const t = d.transaction("pending", mode); const q = fn(t.objectStore("pending"));
+      t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error);
+    }));
+    return {
+      put: rec => tx("readwrite", st => st.put(rec)).catch(e => toast("เก็บรูปสำรองในเครื่องไม่ได้: " + e)),
+      del: id => id && tx("readwrite", st => st.delete(id)).catch(() => {}),
+      all: () => tx("readonly", st => st.getAll()).catch(() => [])
+    };
+  })();
+  async function restorePending(){
+    const recs = (await store.all() || []).sort((a, b) => a.at - b.at);
+    if (!recs.length) return;
+    for (const r of recs) {
+      const c = document.createElement("canvas");
+      try {
+        const bmp = await createImageBitmap(r.blob);
+        const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+        c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
+      } catch(e) { c.width = 4; c.height = 3; }
+      const p = {qid: r.id, blob: r.blob, fname: r.name, folder: r.folder, desc: r.desc, cfg: {gFolder: r.folder}, canvas: c, light: true, saved: false, restored: true};
+      p.img = null;
+      const b = document.createElement("button"); b.className = "thumb";
+      const im = document.createElement("img"); im.alt = ""; im.src = c.toDataURL("image/jpeg", 0.6);
+      b.append(im); b.onclick = () => show(p); $("#strip").append(b); p.thumb = b;
+      photos.push(p); setUp(p, "err");
+    }
+    show(photos[photos.length - 1]);
+    toast(`มี ${recs.length} รูปค้างส่งจากครั้งก่อน กำลังส่งต่อ…`);
+    if (driveOn()) enqueue(photos.filter(p => p.restored && p.up !== "done"));
+  }
+  restorePending();
+  // retry failed uploads when the connection comes back or the app is reopened
+  const retryFailed = () => { if (driveOn() && navigator.onLine !== false) { const f = photos.filter(p => p.up === "err" && p.qid); if (f.length) enqueue(f); } };
+  window.addEventListener("online", retryFailed);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") retryFailed(); });
 
   let tt = 0;
   function toast(m){ const el = $("#toast"); el.textContent = m; el.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("show"), 2400); }
